@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>AE Traffic Monitor</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+</head>
+<body>
+    <h2>Autoencoder Traffic Monitor</h2>
+
+    <p>Skor: {{ score }}</p>
+<p>Sonuç: <span id="resultText">{{ result }}</span></p>
+    <p>Skor: <span id="scoreText">{{ score }}</span></p>
+    <p>Threshold: {{ threshold }}</p>
+    <p>Saldırı Sayısı: <span id="attackCount">{{ attack_count }}</span></p>
+
+    <form method="POST" enctype="multipart/form-data">
+        <button name="demo">Run Demo</button>
+        <button name="simulate">Live Simulation</button>
+        <input type="file" name="file">
+        <button type="submit">Upload CSV</button>
+    </form>
+
+    <canvas id="scoreChart" width="600" height="300"></canvas>
+
+    <script>
+        const history = {{ history | tojson | safe }};
+        const threshold = {{ threshold }};
+
+        const chart = new Chart(document.getElementById('scoreChart'), {
+            type: 'line',
+            data: {
+                labels: history.map((_, i) => i + 1),
+                datasets: [
+                    {
+                        label: 'Anomaly Score',
+                        data: history,
+                        borderWidth: 2,
+                        fill: false
+                    },
+                    {
+                        label: 'Threshold',
+                        data: Array(history.length).fill(threshold),
+                        borderDash: [5, 5],
+                        fill: false
+                    }
+                ]
+            }
+        });
+
+        // 🔴 OTOMATİK CANLI AKIŞ
+        async function fetchData() {
+            try {
+                const res = await fetch("/stream");
+                const data = await res.json();
+
+                if (data.error) return;
+
+                document.getElementById("attackCount").innerText = data.attack_count;
+// saldırı sayacı
+                document.getElementById("attackCount").innerText = data.attack_count;
+                // sonuç ve skor güncelle
+		document.getElementById("resultText").innerText = data.result;
+		document.getElementById("scoreText").innerText = data.score.toFixed(4);
+
+                // grafik güncelle
+                chart.data.labels = data.history.map((_, i) => i + 1);
+                chart.data.datasets[0].data = data.history;
+                chart.data.datasets[1].data = Array(data.history.length).fill(threshold);
+                chart.update();
+
+            } catch (err) {
+                console.log("Stream error:", err);
+            }
+        }
+
+        // her 2 saniyede veri çek
+        setInterval(fetchData, 2000);
+    </script>
+</body>
+</html>
+
